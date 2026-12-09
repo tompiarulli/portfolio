@@ -70,10 +70,11 @@ describe('run', () => {
     it('prints a file', () => {
       expect(out('cat about.txt')).toEqual([...site.letter, site.signoff])
       const work = out('cat work.txt')
-      for (const w of site.work) {
-        expect(work).toContain(`${w.role}, ${w.company} (${dates(w)})`)
-        expect(work).toContain(w.summary)
-      }
+      for (const c of site.work)
+        for (const r of c.roles) {
+          expect(work).toContain(`${r.role}, ${c.name} (${dates(r)})`)
+          expect(work).toContain(r.summary)
+        }
       expect(out('cat .plan').length).toBeGreaterThan(0)
     })
 

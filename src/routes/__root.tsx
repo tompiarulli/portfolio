@@ -1,4 +1,10 @@
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import {
+  HeadContent,
+  Outlet,
+  Scripts,
+  createRootRoute,
+  useRouterState,
+} from '@tanstack/react-router'
 import type { ErrorComponentProps } from '@tanstack/react-router'
 import { createIsomorphicFn } from '@tanstack/react-start'
 import { setResponseStatus } from '@tanstack/react-start/server'
@@ -8,7 +14,7 @@ import { Desktop } from '#/components/Desktop'
 import { ogImage, pageHead } from '#/lib/seo'
 import { site } from '#/lib/site'
 import { themeBootScript } from '#/lib/theme'
-import { NOT_FOUND_PATH } from '#/lib/windows'
+import { NOT_FOUND_PATH, isDeckPage, isHome } from '#/lib/windows'
 
 // Inlined rather than linked: the stylesheet was the only render-blocking
 // request, an extra round trip before first paint on a slow connection. It
@@ -91,9 +97,12 @@ export const Route = createRootRoute({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      // The home page sets its own title and description; the root alone is
-      // a URL nothing else matched.
-      ...(matches.length === 1 ? notFoundHead.meta : [{ title: site.title }]),
+      // Every page sets its own title and description. The root matched
+      // alone, or a write-up that isn't there, is a URL with nothing
+      // behind it.
+      ...(matches.length > 1 && isPage(matches.at(-1)!.pathname)
+        ? [{ title: site.title }]
+        : notFoundHead.meta),
       { name: 'theme-color', content: DEFAULT_THEME_COLOR },
       { property: 'og:site_name', content: site.name },
       { property: 'og:type', content: 'website' },
@@ -116,11 +125,22 @@ export const Route = createRootRoute({
     scripts: [{ children: themeBootScript }],
   }),
   shellComponent: RootDocument,
-  component: Desktop,
+  component: Root,
   // Nothing to render for a not-found: the desktop shows its own window.
   notFoundComponent: () => null,
   errorComponent: RootError,
 })
+
+/** The desktop, at its one URL and for every unknown one, or a deck on
+ *  a page of its own. */
+function Root() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  return isDeckPage(pathname) ? <Outlet /> : <Desktop />
+}
+
+/** Whether a URL has a page behind it: the desktop's, a Work page, or a
+ *  deck's. */
+const isPage = (pathname: string) => isHome(pathname) || isDeckPage(pathname)
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   useThemeColor()

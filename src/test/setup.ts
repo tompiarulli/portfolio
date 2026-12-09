@@ -1,4 +1,5 @@
 import { cleanup } from '@testing-library/react'
+import { MotionGlobalConfig } from 'motion/react'
 import { afterEach } from 'vitest'
 
 afterEach(() => {
@@ -52,3 +53,7 @@ Element.prototype.scrollIntoView ??= () => {}
 // play that starts at once and a pause that does nothing are enough.
 HTMLMediaElement.prototype.play = () => Promise.resolve()
 HTMLMediaElement.prototype.pause = () => {}
+
+// Nor the Animation class Motion checks for. Decks animate with Motion;
+// in tests every animation jumps to its end.
+MotionGlobalConfig.skipAnimations = true

@@ -170,6 +170,14 @@
    [data-theme] so Settings can preview each theme in place. */
 :root,
 [data-theme] {
+  /* The decks (src/components/decks/): slides on a stage of their own,
+     whatever the theme; the player around them is the theme's. */
+  --deck-bg: #111111;
+  --deck-ink: #f4f1ea;
+  --deck-muted: #a9a49b;
+  --deck-accent: #f2b84b;
+  --deck-font: 'Geist', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --deck-text: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* Text font, and the monospace for titles, labels and the terminal:
      the same face unless a theme sets both. */
   --font-ui: 'Iosevka', ui-monospace, monospace;

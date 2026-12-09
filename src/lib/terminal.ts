@@ -36,12 +36,14 @@ const FILES: Partial<Record<string, string[]>> = {
   'about.txt': [...site.letter, site.signoff],
   'contact.txt': profiles.map((p) => `${p.label.padEnd(10)}${p.handle}`),
   // Each role, its write-up under it, a blank line between them.
-  'work.txt': site.work.flatMap((w, i) => [
-    ...(i ? [''] : []),
-    `${w.role}, ${w.company} (${dates(w)})`,
-    w.summary,
-    ...w.highlights.map((h) => `- ${h}`),
-  ]),
+  'work.txt': site.work
+    .flatMap((c) => c.roles.map((r) => ({ ...r, company: c.name })))
+    .flatMap((r, i) => [
+      ...(i ? [''] : []),
+      `${r.role}, ${r.company} (${dates(r)})`,
+      r.summary,
+      ...r.highlights.map((h) => `- ${h}`),
+    ]),
   '.plan': ['Build something small and fast.', 'Ship it.'],
 }
 

@@ -1,6 +1,8 @@
 import { execSync } from 'node:child_process'
+import { readdirSync } from 'node:fs'
 
 import { cloudflare } from '@cloudflare/vite-plugin'
+import mdx from '@mdx-js/rollup'
 import tailwindcss from '@tailwindcss/vite'
 import { devtools } from '@tanstack/devtools-vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
@@ -91,6 +93,10 @@ export default defineConfig({
     !isTest && cloudflare({ viteEnvironment: { name: 'ssr' } }),
     !isTest && cloudflareHeaders,
     tailwindcss(),
+    // The decks (src/content/decks/), compiled to React
+    // at build time. It runs before React's plugin, which then reads the
+    // result like any other module.
+    { enforce: 'pre', ...mdx() },
     !isTest &&
       tanstackStart({
         // Every page is static HTML on Cloudflare's CDN; the Worker only
@@ -107,10 +113,20 @@ export default defineConfig({
             prerender: { outputPath: '/404.html' },
             sitemap: { exclude: true },
           },
+          // Each deck on a page of its own, playing, to share. Written as
+          // work/<slug>.html, not work/<slug>/index.html, which Cloudflare
+          // would serve with a trailing slash, redirecting there.
+          ...readdirSync('src/content/decks')
+            .filter((f) => f.endsWith('.mdx'))
+            .map((f) => `/work/${f.slice(0, -'.mdx'.length)}`)
+            .map((path) => ({
+              path,
+              prerender: { outputPath: `${path}.html` },
+            })),
         ],
         sitemap: { host: site.url },
       }),
-    viteReact(),
+    viteReact({ include: /\.(mdx|tsx?|jsx?)$/ }),
   ],
   test: {
     // e2e/ holds the Playwright tests.

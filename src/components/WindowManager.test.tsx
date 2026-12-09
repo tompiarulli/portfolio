@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { site } from '#/lib/site'
+import { DECKS } from '#/lib/decks'
 import { dockLink, renderDesktop, windowEl, windowOrder } from '#/test/desktop'
 
 vi.mock('#/components/Backdrop', () => ({ Backdrop: () => null }))
@@ -80,10 +80,8 @@ describe('window manager', () => {
     it('opens Work from the dock, with its link to LinkedIn', async () => {
       const { user } = await renderDesktop('/')
       await user.click(dockLink('work'))
-      await screen.findByRole('tablist', { name: 'Companies' })
-      const link = within(windowEl('work')!).getByRole('link', {
-        name: 'LinkedIn',
-      })
+      const work = within(await screen.findByRole('region', { name: 'Work' }))
+      const link = work.getByRole('link', { name: 'LinkedIn' })
       expect(link.parentElement?.textContent).toMatch(/^Connect on LinkedIn/)
       expect(windowOrder()).toEqual(['work', 'about', 'contact', 'player'])
       expect(link.getAttribute('href')).toBe(
@@ -91,32 +89,62 @@ describe('window manager', () => {
       )
     })
 
-    it('reads Work one company at a time, picked from its list', async () => {
+    it('lists the decks in Work, the first picked, with a link to play it on its own', async () => {
       const { user } = await renderDesktop('/')
       await user.click(dockLink('work'))
-      const tab = (name: string) =>
-        // A line's name is the company, then its years.
-        screen.getByRole('tab', { name: new RegExp(`^${name}\\s*\\d`) })
-      const panel = () => screen.getByRole('tabpanel')
-      await screen.findByRole('tablist', { name: 'Companies' })
-      const [latest] = site.work
-      const earliest = site.work.at(-1)!
-
-      // It opens on the most recent company, every role there in the panel.
-      expect(tab(latest!.company).getAttribute('aria-selected')).toBe('true')
-      for (const w of site.work.filter((w) => w.company === latest!.company))
-        expect(panel().textContent).toContain(w.role)
-
-      await user.click(tab(earliest.company))
-      expect(panel().textContent).toContain(earliest.summary)
-
-      // Arrow keys walk the list, taking focus with them.
-      await user.keyboard('{Home}')
-      expect(document.activeElement).toBe(tab(latest!.company))
-      await user.keyboard('{ArrowDown}')
-      expect(screen.getAllByRole('tab')[1]?.getAttribute('aria-selected')).toBe(
-        'true',
+      const work = within(await screen.findByRole('region', { name: 'Work' }))
+      const [deck] = DECKS
+      const list = within(
+        work.getByRole('navigation', { name: 'Presentations' }),
       )
+      expect(
+        list
+          .getByRole('button', { name: deck!.piece.name })
+          .getAttribute('aria-current'),
+      ).toBe('true')
+      expect(work.getByRole('heading', { level: 3 }).textContent).toBe(
+        deck!.piece.name,
+      )
+      expect(work.getByText(deck!.piece.summary)).toBeTruthy()
+      expect(
+        work
+          .getByRole('link', { name: /Open in New Tab/ })
+          .getAttribute('href'),
+      ).toBe(`/work/${deck!.slug}`)
+    })
+
+    it('plays a deck from Work a slide at a time, and stops it with Escape', async () => {
+      const { user, pathname } = await renderDesktop('/')
+      await user.click(dockLink('work'))
+      const work = within(await screen.findByRole('region', { name: 'Work' }))
+      const [deck] = DECKS
+      const play = work.getByRole('button', { name: /Play Presentation/ })
+      await user.click(play)
+      const player = await screen.findByRole('dialog', {
+        name: `${deck!.piece.name}, presentation`,
+      })
+      const counter = await within(player).findByText(/^1 \/ \d+$/)
+      const total = Number(counter.textContent!.split('/ ')[1])
+      expect(total).toBeGreaterThan(1)
+      expect(
+        within(player)
+          .getByRole('button', { name: 'Previous slide' })
+          .hasAttribute('disabled'),
+      ).toBe(true)
+
+      await user.keyboard('{ArrowRight}')
+      expect(within(player).getByText(`2 / ${total}`)).toBeTruthy()
+      await user.keyboard('{End}')
+      expect(within(player).getByText(`${total} / ${total}`)).toBeTruthy()
+      await user.keyboard('{ArrowLeft}')
+      expect(within(player).getByText(`${total - 1} / ${total}`)).toBeTruthy()
+
+      // Escape stops the deck, not the window under it, and never the URL.
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(windowOrder()[0]).toBe('work')
+      expect(document.activeElement).toBe(play)
+      expect(pathname()).toBe('/')
     })
 
     it('opens a closed window from the system menu, focused', async () => {

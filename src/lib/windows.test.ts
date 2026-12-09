@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { NOT_FOUND_PATH, initialStack, isHome } from '#/lib/windows'
+import { DECKS } from '#/lib/decks'
+import { NOT_FOUND_PATH, initialStack, isDeckPage, isHome } from '#/lib/windows'
 
 describe('isHome', () => {
   it('is true for the root, with or without trailing slashes', () => {
@@ -40,5 +41,14 @@ describe('initialStack', () => {
       'about',
       'notfound',
     ])
+  })
+})
+
+describe('isDeckPage', () => {
+  it('knows each deck, and nothing else under /work', () => {
+    for (const d of DECKS) expect(isDeckPage(`/work/${d.slug}`)).toBe(true)
+    expect(isDeckPage('/work')).toBe(false)
+    expect(isDeckPage('/work/nope')).toBe(false)
+    expect(isDeckPage('/work/nerd-street/localhost-app')).toBe(false)
   })
 })

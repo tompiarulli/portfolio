@@ -61,6 +61,9 @@ function contrast(a: number[], b: number[]) {
  *  Text needs 4.5; icons, borders and marks need 3. */
 const PAIRS: [string, string, number, string][] = [
   ['--ink', '--surface', 4.5, 'window, menu and dock text and icons'],
+  ['--deck-ink', '--deck-bg', 4.5, "the decks' text"],
+  ['--deck-muted', '--deck-bg', 4.5, "the decks' captions"],
+  ['--deck-accent', '--deck-bg', 4.5, "the decks' highlights and figures"],
   ['--ink', '--well', 4.5, 'text in wells'],
   ['--on-title', '--title', 4.5, "the focused window's title and close box"],
   ['--on-accent', '--accent', 4.5, 'the picked theme and menu items'],

@@ -1,4 +1,4 @@
-import type { WorkEntry } from '#/lib/site'
+import type { Company, Role } from '#/lib/site'
 
 const MONTHS = [
   'Jan',
@@ -17,7 +17,7 @@ const MONTHS = [
 
 /** When something ran, first and last month as `YYYY-MM`, or year as
  *  `YYYY` where the month isn't known. */
-export type Span = Pick<WorkEntry, 'start' | 'end'>
+export type Span = Pick<Role, 'start' | 'end'>
 
 // `Jul 2023`, or the year alone.
 const label = (ym: string) => {
@@ -35,28 +35,8 @@ export function years(s: Span) {
   return a === z ? a! : `${a}–${z}`
 }
 
-export type Company = {
-  company: string
-  /** Its roles, by their place in the list, in the list's order. */
-  roles: number[]
-  /** From its first role's start to its last's end. */
-  span: Span
-}
-
-/** Runs of roles at one company, in the order the roles are listed. */
-export function companies(work: WorkEntry[]): Company[] {
-  const out: Company[] = []
-  work.forEach((w, i) => {
-    const last = out.at(-1)
-    if (last?.company === w.company) last.roles.push(i)
-    else out.push({ company: w.company, roles: [i], span: w })
-  })
-  return out.map((c) => {
-    const spans = c.roles.map((i) => work[i]!)
-    const by = (pick: (s: Span) => string) => spans.map(pick).sort()
-    return {
-      ...c,
-      span: { start: by((s) => s.start)[0]!, end: by((s) => s.end).at(-1)! },
-    }
-  })
+/** A company's span, from its first role's start to its last's end. */
+export function span(c: Company): Span {
+  const by = (pick: (s: Span) => string) => c.roles.map(pick).sort()
+  return { start: by((s) => s.start)[0]!, end: by((s) => s.end).at(-1)! }
 }

@@ -1,139 +1,85 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
+import { Fragment, Suspense, lazy, useState } from 'react'
 
+import { DeckSlides, Stage, Still } from '#/components/decks/Slides'
 import { Window } from '#/components/Window'
+import { DECKS, deckPath } from '#/lib/decks'
 import { profiles, site } from '#/lib/site'
-import { companies, dates, years } from '#/lib/work'
+
+// Loaded when a deck first plays.
+const PlayerDialog = lazy(() =>
+  import('#/components/decks/Player').then((m) => ({
+    default: m.PlayerDialog,
+  })),
+)
 
 const linkedIn = profiles.find((p) => p.label === 'LinkedIn')
 
-const COMPANIES = companies(site.work)
-
-// The list's groups, in order, each company filed by its latest role.
-const SECTIONS = (
-  ['Career', 'Side Projects', 'Volunteering', 'Education'] as const
-).map((name) => ({
-  name,
-  companies: COMPANIES.flatMap((c, i) =>
-    (site.work[c.roles[0]!]!.section ?? 'Career') === name ? [i] : [],
-  ),
-}))
-// Top to bottom, for the arrow keys.
-const ORDER = SECTIONS.flatMap((s) => s.companies)
-
-const COLUMNS = 'grid grid-cols-[1fr_96px] items-center'
-
-// The Travel player's channel key and menu lines, for the phone's picker.
+// The Travel player's keys.
 const KEY =
-  'flex h-[26px] w-full cursor-pointer items-center justify-between gap-2 rounded-(--close-radius) border border-(--ink) px-3 font-(family-name:--font-label) text-(length:--label-size) [font-weight:var(--label-weight)] tracking-(--label-tracking) [text-transform:var(--label-case)] -outline-offset-4 outline-current outline-dotted not-focus-visible:outline-none hover:bg-(--accent) hover:text-(--on-accent) active:translate-y-px pointer-coarse:h-[36px]'
-const OPTION =
-  'flex w-full cursor-pointer items-center gap-2 px-3 py-[5px] text-left whitespace-nowrap outline-none pointer-coarse:py-3 hover:bg-(--accent) hover:text-(--on-accent) focus-visible:bg-(--accent) focus-visible:text-(--on-accent)'
+  'flex h-[26px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-(--close-radius) border border-(--ink) px-3 font-(family-name:--font-label) text-(length:--label-size) [font-weight:var(--label-weight)] tracking-(--label-tracking) [text-transform:var(--label-case)] -outline-offset-4 outline-current outline-dotted not-focus-visible:outline-none hover:bg-(--accent) hover:text-(--on-accent) active:translate-y-px pointer-coarse:h-[36px]'
 
-/** Work history as a file manager's list view: a line per company, most
- *  recent first, with its years, grouped under Career, Side Projects,
- *  Volunteering and Education, and a way out to LinkedIn at the foot. The company picked reads alongside, every role there in
- *  turn, each pane scrolling on its own. The lines are tabs, so the arrow
- *  keys walk them and Home and End jump to the ends. A phone has no room
- *  for the list: a key at the top opens the companies as a menu, like
- *  the Travel player's channels, and the link sits under the reading. */
+// The decks, by company, in order.
+const BY_COMPANY = [...new Set(DECKS.map((d) => d.company))].map((c) => ({
+  company: c,
+  decks: DECKS.flatMap((d, i) => (d.company === c ? [i] : [])),
+}))
+
+/** Work as saved presentations, a deck for each piece of work: a list down
+ *  the side by company, with a way out to LinkedIn for the full history,
+ *  and the one picked alongside, its first slide over what it is, who for,
+ *  as what and with what, with keys to play it here, over the desktop, or
+ *  to open it on a page of its own, playing, to share. */
 export function Work() {
-  // The most recent.
   const [index, setIndex] = useState(0)
-  const id = useId()
-  const list = useRef<HTMLDivElement>(null)
-  const panel = useRef<HTMLElement>(null)
-  const company = COMPANIES[index]!
-  const about = site.work[company.roles[0]!]!.about
+  // The slide playing, from 0, or null when it isn't.
+  const [playing, setPlaying] = useState<number | null>(null)
+  const deck = DECKS[index]
 
-  const pick = (i: number) => {
-    setIndex(i)
-    // A new company reads from its top: the panel's own, beside the list,
-    // or the window's, on a phone.
-    if (panel.current) panel.current.scrollTop = 0
-    const body = panel.current?.closest('[data-window-body]')
-    if (body) body.scrollTop = 0
-  }
-
-  const onKeyDown = (e: KeyboardEvent) => {
-    const at = ORDER.indexOf(index)
-    const to =
-      e.key === 'ArrowDown'
-        ? ORDER[Math.min(ORDER.length - 1, at + 1)]
-        : e.key === 'ArrowUp'
-          ? ORDER[Math.max(0, at - 1)]
-          : e.key === 'Home'
-            ? ORDER[0]
-            : e.key === 'End'
-              ? ORDER.at(-1)
-              : undefined
-    if (to === undefined) return
-    e.preventDefault()
-    pick(to)
-    document.getElementById(`${id}tab${to}`)?.focus()
-  }
+  const details = deck
+    ? [
+        ['Company', deck.company.name],
+        ['Role', deck.piece.role],
+        ['Year', deck.piece.year],
+        ['Stack', deck.piece.stack],
+      ].filter((d): d is [string, string] => Boolean(d[1]))
+    : []
 
   return (
-    <Window title="Work" x={4} y={-59} width={780} height={544} flush>
-      <div className="grid sm:h-full sm:grid-cols-[280px_1fr] sm:grid-rows-[minmax(0,1fr)]">
-        <CompanyPicker index={index} pick={pick} />
-        {/* Under the reading on a phone, with only the link. */}
-        <div className="flex flex-col max-sm:order-last">
-          <div
-            aria-hidden
-            className={`${COLUMNS} border-b border-(--ink) *:px-2 *:py-1 *:not-first:border-l *:not-first:border-(--ink) max-sm:hidden`}
+    <Window title="Work" x={4} y={-59} width={760} height={520} flush>
+      <div className="grid sm:h-full sm:grid-cols-[220px_1fr] sm:grid-rows-[minmax(0,1fr)]">
+        <div className="flex flex-col border-(--ink) max-sm:border-b sm:border-r">
+          <nav
+            aria-label="Presentations"
+            className="os-scroll py-2 sm:min-h-0 sm:flex-1"
           >
-            <span className="heading">Name</span>
-            <span className="heading">Years</span>
-          </div>
-          <div
-            ref={list}
-            role="tablist"
-            aria-label="Companies"
-            aria-orientation="vertical"
-            tabIndex={-1}
-            onKeyDown={onKeyDown}
-            className="os-scroll pb-1 max-sm:hidden sm:min-h-0 sm:flex-1"
-          >
-            {SECTIONS.map((section) => (
-              <Fragment key={section.name}>
-                {/* Read with each line in it, as its description. */}
-                <p
-                  id={`${id}${section.name}`}
-                  aria-hidden
-                  className="heading mt-4 border-y border-(--ink) bg-(--ink)/10 px-2 py-1 first:mt-0 first:border-t-0"
-                >
-                  {section.name}
+            {BY_COMPANY.map(({ company, decks }) => (
+              <Fragment key={company.slug}>
+                <p aria-hidden className="heading px-3 pt-2 pb-1 opacity-70">
+                  {company.name}
                 </p>
-                {section.companies.map((i) => {
-                  const c = COMPANIES[i]!
-                  const on = i === index
-                  return (
-                    <button
-                      key={`${c.company}-${i}`}
-                      type="button"
-                      role="tab"
-                      id={`${id}tab${i}`}
-                      aria-selected={on}
-                      aria-controls={`${id}panel`}
-                      aria-describedby={`${id}${section.name}`}
-                      tabIndex={on ? 0 : -1}
-                      onClick={() => pick(i)}
-                      className={`${COLUMNS} h-[24px] w-full cursor-pointer text-left -outline-offset-2 outline-current transition-colors duration-150 outline-dotted not-focus-visible:outline-none pointer-coarse:h-[36px] ${
-                        on
-                          ? 'bg-(--accent) text-(--on-accent)'
-                          : 'hover:bg-(--accent)/20'
-                      }`}
-                    >
-                      <span className="truncate px-2">{c.company}</span>
-                      <span className="px-2 tabular-nums">{years(c.span)}</span>
-                    </button>
-                  )
-                })}
+                <ul>
+                  {decks.map((i) => (
+                    <li key={DECKS[i]!.slug}>
+                      <button
+                        type="button"
+                        aria-current={i === index ? 'true' : undefined}
+                        onClick={() => setIndex(i)}
+                        className={`w-full cursor-pointer px-3 py-1 text-left -outline-offset-2 outline-current outline-dotted not-focus-visible:outline-none pointer-coarse:py-3 ${
+                          i === index
+                            ? 'bg-(--accent) text-(--on-accent)'
+                            : 'hover:bg-(--accent)/20'
+                        }`}
+                      >
+                        {DECKS[i]!.piece.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </Fragment>
             ))}
-          </div>
+          </nav>
           {linkedIn && (
-            <p className="px-3 py-2 pointer-coarse:py-3">
+            <p className="border-t border-(--ink) px-3 py-2 pointer-coarse:py-3">
               <span className="opacity-70">{site.workLink}</span>{' '}
               <a
                 href={linkedIn.url}
@@ -156,198 +102,81 @@ export function Work() {
             </p>
           )}
         </div>
-        <article
-          ref={panel}
-          id={`${id}panel`}
-          role="tabpanel"
-          aria-labelledby={`${id}tab${index}`}
-          data-window-body
-          className="os-scroll border-(--ink) p-5 select-text sm:border-l"
-        >
-          <h3 className="heading">{company.company}</h3>
-          {company.roles.length > 1 && (
-            <p className="mt-1">{dates(company.span)}</p>
-          )}
-          {about && <p className="opacity-70">{about}</p>}
-          {company.roles.map((r) => {
-            const w = site.work[r]!
-            return (
-              <section
-                key={r}
-                className="mt-3 border-t border-dotted border-(--ink) pt-3"
-              >
-                <h4>{w.role}</h4>
-                <p className="opacity-70">{dates(w)}</p>
-                <p className="mt-2">{w.summary}</p>
-                {w.highlights.length > 0 && (
-                  <ul className="mt-3 space-y-1.5">
-                    {w.highlights.map((h) => (
-                      <li key={h} className="grid grid-cols-[1.25em_1fr]">
-                        <span aria-hidden>-</span>
-                        {h}
-                      </li>
-                    ))}
-                  </ul>
+        {deck && (
+          <section
+            aria-label={deck.piece.name}
+            data-window-body
+            className="os-scroll p-5 select-text"
+          >
+            {/* The first slide, as a preview: its words are read below. */}
+            <div
+              aria-hidden
+              className="overflow-hidden rounded-(--window-radius) border border-(--ink)"
+            >
+              <DeckSlides
+                deck={deck}
+                render={(slides) => (
+                  <Stage>
+                    <Still slide={slides[0]} />
+                  </Stage>
                 )}
-              </section>
-            )
-          })}
-        </article>
-      </div>
-    </Window>
-  )
-}
-
-/** The phone's company list: a ruled key naming the company picked,
- *  opening a menu of them all under it, drawn and worked like the Travel
- *  player's channels. Arrow keys walk it, Home and End jump to the ends,
- *  Escape closes. */
-function CompanyPicker({
-  index,
-  pick,
-}: {
-  index: number
-  pick: (i: number) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const id = useId()
-  const root = useRef<HTMLDivElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-  const list = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', onDown)
-    return () => document.removeEventListener('pointerdown', onDown)
-  }, [open])
-
-  const options = () => [
-    ...(list.current?.querySelectorAll<HTMLElement>('[role=menuitemradio]') ??
-      []),
-  ]
-  useEffect(() => {
-    if (open) options()[ORDER.indexOf(index)]?.focus()
-  }, [open, index])
-
-  const close = () => {
-    setOpen(false)
-    button.current?.focus()
-  }
-
-  // Escape closes the menu, not the window: caught on the way down, as
-  // the window listens for it before React's handlers run.
-  const onEscape = (e: KeyboardEvent) => {
-    if (!open || e.key !== 'Escape') return
-    e.preventDefault()
-    close()
-  }
-
-  const onListKeyDown = (e: KeyboardEvent) => {
-    const all = options()
-    const i = all.indexOf(document.activeElement as HTMLElement)
-    const to =
-      e.key === 'ArrowDown'
-        ? Math.min(all.length - 1, i + 1)
-        : e.key === 'ArrowUp'
-          ? Math.max(0, i - 1)
-          : e.key === 'Home'
-            ? 0
-            : e.key === 'End'
-              ? all.length - 1
-              : null
-    if (to === null) return
-    e.preventDefault()
-    all[to]?.focus()
-  }
-
-  const company = COMPANIES[index]
-  return (
-    <div
-      ref={root}
-      onKeyDownCapture={onEscape}
-      // Tabbing out of the menu closes it, as clicking away does.
-      onBlur={(e) => {
-        if (open && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)
-      }}
-      className="sticky top-0 z-10 border-b border-(--ink) bg-(--surface) p-2 sm:hidden"
-    >
-      <button
-        ref={button}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`Company: ${company?.company}`}
-        onClick={() => setOpen((o) => !o)}
-        onKeyDown={(e) => {
-          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-          e.preventDefault()
-          setOpen(true)
-        }}
-        className={`${KEY} ${open ? 'bg-(--accent) text-(--on-accent)' : ''}`}
-      >
-        <span className="min-w-0 truncate">{company?.company}</span>
-        <svg
-          aria-hidden
-          viewBox="0 0 8 8"
-          className={`size-2 shrink-0 ${open ? 'rotate-180' : ''}`}
-        >
-          <path d="M0 2h8L4 7z" fill="currentColor" />
-        </svg>
-      </button>
-      {open && (
-        <div
-          ref={list}
-          role="menu"
-          aria-label="Companies"
-          tabIndex={-1}
-          onKeyDown={onListKeyDown}
-          className="os-scroll absolute inset-x-2 top-full mt-[-2px] max-h-[60vh] rounded-(--close-radius) border border-(--frame) bg-(--surface) pb-1 shadow-(--window-shadow)"
-        >
-          {SECTIONS.map((section) => (
-            <Fragment key={section.name}>
-              {/* Read with each line in it, as its description. */}
-              <p
-                id={`${id}${section.name}`}
-                aria-hidden
-                className="heading mt-2 border-y border-(--ink) bg-(--ink)/10 px-3 py-1 first:mt-0 first:border-t-0"
+                fallback={<Stage />}
+              />
+            </div>
+            <h3 className="mt-4 text-[1.4em]">{deck.piece.name}</h3>
+            <p className="mt-1">{deck.piece.summary}</p>
+            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 opacity-80">
+              {details.map(([term, value]) => (
+                <Fragment key={term}>
+                  <dt className="heading">{term}</dt>
+                  <dd>{value}</dd>
+                </Fragment>
+              ))}
+            </dl>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setPlaying(0)}
+                className={`${KEY} bg-(--ink) text-(--surface)`}
               >
-                {section.name}
-              </p>
-              {section.companies.map((i) => {
-                const c = COMPANIES[i]!
-                return (
-                  <button
-                    key={`${c.company}-${i}`}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={i === index}
-                    aria-describedby={`${id}${section.name}`}
-                    tabIndex={-1}
-                    onClick={() => {
-                      pick(i)
-                      close()
-                    }}
-                    className={OPTION}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{c.company}</span>
-                    <span className="w-[9ch] shrink-0 tabular-nums">
-                      {years(c.span)}
-                    </span>
-                    {/* A lamp for the company picked, like the dock's. */}
-                    <span
-                      aria-hidden
-                      className={`size-[5px] shrink-0 border border-current ${i === index ? 'bg-current' : 'opacity-0'}`}
-                    />
-                  </button>
-                )
-              })}
-            </Fragment>
-          ))}
-        </div>
+                <svg aria-hidden viewBox="0 0 8 8" className="size-2">
+                  <path d="M1.5 0v8l6-4z" fill="currentColor" />
+                </svg>
+                Play Presentation
+              </button>
+              <a
+                href={deckPath(deck)}
+                target="_blank"
+                rel="noopener"
+                className={KEY}
+              >
+                Open in New Tab
+                {/* An arrow out of the box: it leaves the desktop. */}
+                <svg aria-hidden viewBox="0 0 8 8" className="size-2">
+                  <path
+                    d="M1.5 6.5l5-5M2.5 1.5h4v4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1}
+                    strokeLinecap="square"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+              </a>
+            </div>
+          </section>
+        )}
+      </div>
+      {deck && playing !== null && (
+        <Suspense>
+          <PlayerDialog
+            deck={deck}
+            at={playing}
+            onGo={setPlaying}
+            onClose={() => setPlaying(null)}
+          />
+        </Suspense>
       )}
-    </div>
+    </Window>
   )
 }

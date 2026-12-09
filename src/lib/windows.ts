@@ -1,3 +1,5 @@
+import { deckAt } from '#/lib/decks'
+
 /** Every window the desktop can open. */
 export type WindowId =
   | 'about'
@@ -15,6 +17,10 @@ export const NOT_FOUND_PATH = '/404'
 /** Whether a URL is the desktop's one page, ignoring trailing slashes. Any
  *  other URL is a 404. */
 export const isHome = (pathname: string) => pathname.replace(/\/+$/, '') === ''
+
+/** Whether a URL is a deck's page of its own, rendered without the
+ *  desktop. */
+export const isDeckPage = (pathname: string) => deckAt(pathname) !== undefined
 
 /** Windows open on first paint, back to front: the Player, then About in
  *  front of Contact, with File Not Found on top for any URL but the home

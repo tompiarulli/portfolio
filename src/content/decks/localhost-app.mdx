@@ -1,0 +1,89 @@
+{/* A first deck, drafted from the Localhost App write-up: rewrite freely.
+    Each <Slide> is one slide; its parts come in one after another. Use
+    <Build> to group parts, <Columns> to set two side by side, <Stat> for
+    a figure that counts up, and <Shot src={…} alt="…" width={…}
+    height={…} /> for a screenshot, the image imported at the top of this
+    file. */}
+
+<Slide>
+
+# The Localhost App
+
+The consumer app for Nerd Street's gaming venues, built from scratch.
+
+**Mobile Developer · 2020–2021 · React Native, Node.js, Stripe**
+
+</Slide>
+
+<Slide>
+
+## The brief
+
+Players walk into a venue, pay for time, and sit down at a PC. The app had to do all of it from their phone.
+
+I built it as lead mobile engineer, with a Node.js API behind it, Stripe payments, and a link into the venues' PC-management system.
+
+</Slide>
+
+<Slide>
+
+<Stat value={8} suffix=" weeks" label="from kickoff to the paid-session flow on TestFlight" />
+
+</Slide>
+
+<Slide>
+
+## The paid-session flow
+
+- Sign up
+- Save a card with Stripe
+- Buy a bundle of time
+- Unlock a PC at the venue
+
+{/* <Shot> the flow, screen by screen */}
+
+</Slide>
+
+<Slide>
+
+<Columns>
+
+## Payments, done carefully
+
+<Build>
+
+Cards are only ever **tokenized on the device**.
+
+Every card operation runs **on the server**.
+
+</Build>
+
+</Columns>
+
+</Slide>
+
+<Slide>
+
+## Built to change
+
+The app's data sits behind custom React hooks, so when the API later moved from **REST to GraphQL**, not one screen had to change.
+
+</Slide>
+
+<Slide>
+
+## One design system, three platforms
+
+A cross-platform design system in Storybook rendered every screen on **web, iOS, and Android**.
+
+</Slide>
+
+<Slide>
+
+## Shipped
+
+- Moved to bare React Native
+- Component, unit, and Detox end-to-end tests
+- Launched on **both app stores**
+
+</Slide>
