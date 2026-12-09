@@ -31,13 +31,22 @@ type Props = {
   exit: ReactNode
   /** Whether the first slide comes in, or is there from the first paint. */
   enter?: boolean
+  /** Handed the stage's frame, once it's on screen. */
+  stageRef?: (el: HTMLDivElement | null) => void
 }
 
 /** A deck playing, a slide at a time, on the theme's desk: the stage
  *  framed like a window, and the theme's keys under it. The arrow keys,
  *  space, Page Up and Down, or a click on the stage move through it, and
  *  Home and End jump to the ends. */
-export function DeckPlayer({ deck, at, onGo, exit, enter = true }: Props) {
+export function DeckPlayer({
+  deck,
+  at,
+  onGo,
+  exit,
+  enter = true,
+  stageRef,
+}: Props) {
   return (
     <DeckSlides
       deck={deck}
@@ -48,6 +57,7 @@ export function DeckPlayer({ deck, at, onGo, exit, enter = true }: Props) {
           onGo={onGo}
           exit={exit}
           enter={enter}
+          stageRef={stageRef}
         />
       )}
       fallback={<output className="m-auto">Loading…</output>}
@@ -55,15 +65,41 @@ export function DeckPlayer({ deck, at, onGo, exit, enter = true }: Props) {
   )
 }
 
+// Quick off the mark, settling as it lands, like a window into the dock.
+const EASE = 'cubic-bezier(0.2, 0, 0, 1)'
+
+const reducedMotion = () =>
+  matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** The transform that lays `stage` over `onto`, from their top left
+ *  corners, or null when either isn't on screen. */
+function over(stage: Element, onto: Element | null | undefined) {
+  const a = onto?.getBoundingClientRect()
+  const b = stage.getBoundingClientRect()
+  if (!a?.width || !b.width) return null
+  return `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`
+}
+
 /** The deck playing over the desktop, a native modal dialog, everything
- *  behind it inert; Escape stops it, and focus goes back where it was. */
+ *  behind it inert; Escape stops it, and focus goes back where it was.
+ *  It grows out of `from`, the deck's preview, as the desk fades in
+ *  behind it, and shrinks back into it as it stops; with reduced motion,
+ *  it only fades. */
 export function PlayerDialog({
   deck,
   at,
   onGo,
   onClose,
-}: Omit<Props, 'exit' | 'enter'> & { onClose: () => void }) {
+  from,
+}: Omit<Props, 'exit' | 'enter' | 'stageRef'> & {
+  onClose: () => void
+  /** The preview it grows out of and back into. */
+  from?: () => Element | null
+}) {
   const root = useRef<HTMLDialogElement>(null)
+  const desk = useRef<HTMLDivElement>(null)
+  const stage = useRef<HTMLDivElement | null>(null)
+  const stopping = useRef(false)
 
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null
@@ -80,6 +116,58 @@ export function PlayerDialog({
     }
   }, [])
 
+  // The desk and keys fade in, and the stage grows out of the preview,
+  // once the slides are in and the stage is on screen.
+  // Once only: React hands the frame over again whenever the callback
+  // changes, and measuring it mid-grow would start over from where it is.
+  const grown = useRef(false)
+  const grow = (el: HTMLDivElement | null) => {
+    stage.current = el
+    if (!el || grown.current || typeof el.animate !== 'function') return
+    grown.current = true
+    const fade = reducedMotion()
+    const fadeIn = { duration: fade ? 150 : 260, easing: 'ease-out' }
+    desk.current?.animate({ opacity: [0, 1] }, fadeIn)
+    root.current
+      ?.querySelector('[data-deck-keys]')
+      ?.animate({ opacity: [0, 1] }, { ...fadeIn, delay: fade ? 0 : 160 })
+    const start = fade ? null : over(el, from?.())
+    if (start)
+      el.animate(
+        { transform: [start, 'none'], transformOrigin: ['0 0', '0 0'] },
+        { duration: 420, easing: EASE },
+      )
+  }
+
+  // The way back: the stage shrinks into the preview as the desk and keys
+  // fade, then the deck stops.
+  const stop = () => {
+    if (stopping.current) return
+    stopping.current = true
+    const el = stage.current
+    if (!el || typeof el.animate !== 'function') return onClose()
+    const fade = reducedMotion()
+    const out = {
+      duration: fade ? 150 : 300,
+      easing: 'ease-in',
+      fill: 'forwards' as const,
+    }
+    const end = fade ? null : over(el, from?.())
+    const moves = [
+      desk.current?.animate({ opacity: [1, 0] }, out),
+      root.current
+        ?.querySelector('[data-deck-keys]')
+        ?.animate({ opacity: [1, 0] }, { ...out, duration: 150 }),
+      end
+        ? el.animate(
+            { transform: ['none', end], transformOrigin: ['0 0', '0 0'] },
+            { duration: 360, easing: EASE, fill: 'forwards' },
+          )
+        : el.animate({ opacity: [1, 0] }, out),
+    ]
+    Promise.all(moves.map((m) => m?.finished)).then(onClose, onClose)
+  }
+
   return createPortal(
     <dialog
       ref={root}
@@ -88,24 +176,33 @@ export function PlayerDialog({
       onKeyDown={(e) => {
         if (e.key !== 'Escape') return
         e.preventDefault()
-        onClose()
+        stop()
       }}
       // Escape stops the deck, rather than closing the dialog under it.
       onCancel={(e) => {
         e.preventDefault()
-        onClose()
+        stop()
       }}
-      className="fixed inset-0 m-0 flex h-dvh max-h-none w-dvw max-w-none flex-col border-0 bg-(--desk) p-0 text-(--ink) outline-none backdrop:bg-(--desk)"
+      className="fixed inset-0 m-0 flex h-dvh max-h-none w-dvw max-w-none flex-col overflow-visible border-0 bg-transparent p-0 text-(--ink) outline-none backdrop:bg-transparent"
     >
+      {/* The desk behind the stage, fading in and out on its own. */}
+      <div
+        ref={desk}
+        aria-hidden
+        className="absolute inset-0 -z-10 bg-(--desk)"
+      />
       <DeckPlayer
         deck={deck}
         at={at}
         onGo={onGo}
+        // The first slide is the preview it grows out of, already there.
+        enter={false}
+        stageRef={grow}
         exit={
           <button
             type="button"
             aria-label="Stop presentation"
-            onClick={onClose}
+            onClick={stop}
             className={KEY}
           >
             <Glyph d="M1 1l6 6M7 1L1 7" fill={false} />
@@ -133,12 +230,14 @@ function Controls({
   onGo,
   exit,
   enter,
+  stageRef,
 }: {
   slides: ReactElement[]
   at: number
   onGo: (at: number) => void
   exit: ReactNode
   enter: boolean
+  stageRef?: (el: HTMLDivElement | null) => void
 }) {
   const last = slides.length - 1
   const index = Math.max(0, Math.min(last, at))
@@ -182,6 +281,7 @@ function Controls({
         {/* A click on the stage moves on; the keys below do the rest. */}
         {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the arrow keys move on, over the whole page */}
         <div
+          ref={stageRef}
           onClick={() => index < last && onGo(index + 1)}
           className="w-full max-w-[calc((100dvh-80px)*16/9)] cursor-pointer overflow-hidden rounded-(--window-radius) border border-(--frame) shadow-(--window-shadow)"
         >
@@ -195,7 +295,7 @@ function Controls({
           </Stage>
         </div>
       </div>
-      <div className="flex shrink-0 justify-center pb-4">
+      <div data-deck-keys className="flex shrink-0 justify-center pb-4">
         <div className="flex items-center gap-2 rounded-(--dock-radius) border border-(--frame) bg-(--surface) p-1.5 shadow-(--window-shadow)">
           <button
             type="button"

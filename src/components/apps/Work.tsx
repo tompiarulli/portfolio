@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useState } from 'react'
+import { Fragment, Suspense, lazy, useRef, useState } from 'react'
 
 import { DeckSlides, Stage, Still } from '#/components/decks/Slides'
 import { Window } from '#/components/Window'
@@ -34,6 +34,8 @@ export function Work() {
   // The slide playing, from 0, or null when it isn't.
   const [playing, setPlaying] = useState<number | null>(null)
   const deck = DECKS[index]
+  // The preview the deck grows out of when it plays.
+  const preview = useRef<HTMLDivElement>(null)
 
   const details = deck
     ? [
@@ -110,6 +112,7 @@ export function Work() {
           >
             {/* The first slide, as a preview: its words are read below. */}
             <div
+              ref={preview}
               aria-hidden
               className="overflow-hidden rounded-(--window-radius) border border-(--ink)"
             >
@@ -174,6 +177,7 @@ export function Work() {
             at={playing}
             onGo={setPlaying}
             onClose={() => setPlaying(null)}
+            from={() => preview.current}
           />
         </Suspense>
       )}
