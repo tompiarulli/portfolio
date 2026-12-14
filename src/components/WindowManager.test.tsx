@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { DECKS } from '#/lib/decks'
+import { site } from '#/lib/site'
 import { dockLink, renderDesktop, windowEl, windowOrder } from '#/test/desktop'
 
 vi.mock('#/components/Backdrop', () => ({ Backdrop: () => null }))
@@ -89,62 +89,111 @@ describe('window manager', () => {
       )
     })
 
-    it('lists the decks in Work, the first picked, with a link to play it on its own', async () => {
-      const { user } = await renderDesktop('/')
-      await user.click(dockLink('work'))
-      const work = within(await screen.findByRole('region', { name: 'Work' }))
-      const [deck] = DECKS
-      const list = within(
-        work.getByRole('navigation', { name: 'Presentations' }),
-      )
-      expect(
-        list
-          .getByRole('button', { name: deck!.piece.name })
-          .getAttribute('aria-current'),
-      ).toBe('true')
-      expect(work.getByRole('heading', { level: 3 }).textContent).toBe(
-        deck!.piece.name,
-      )
-      expect(work.getByText(deck!.piece.summary)).toBeTruthy()
-      expect(
-        work
-          .getByRole('link', { name: /Open in New Tab/ })
-          .getAttribute('href'),
-      ).toBe(`/work/${deck!.slug}`)
-    })
-
-    it('plays a deck from Work a slide at a time, and stops it with Escape', async () => {
+    it('browses the Work pages in the window, without leaving the desktop', async () => {
       const { user, pathname } = await renderDesktop('/')
       await user.click(dockLink('work'))
       const work = within(await screen.findByRole('region', { name: 'Work' }))
-      const [deck] = DECKS
-      const play = work.getByRole('button', { name: /Play Presentation/ })
-      await user.click(play)
-      const player = await screen.findByRole('dialog', {
-        name: `${deck!.piece.name}, presentation`,
-      })
-      const counter = await within(player).findByText(/^1 \/ \d+$/)
-      const total = Number(counter.textContent!.split('/ ')[1])
-      expect(total).toBeGreaterThan(1)
-      expect(
-        within(player)
-          .getByRole('button', { name: 'Previous slide' })
-          .hasAttribute('disabled'),
-      ).toBe(true)
+      const nerdStreet = site.work.find((c) => c.showcase.length > 0)!
+      const [piece] = nerdStreet.showcase
+      const other = site.work.find((c) => c.section === 'Community')!
+      const key = (name: string) => work.getByRole('button', { name })
+      const address = () =>
+        (work.getByRole('textbox', { name: 'Address' }) as HTMLInputElement)
+          .value
+      const heading = () => work.getByRole('heading', { level: 3 })
+      const link = (name: string) =>
+        work.getByRole('link', { name: (n) => n.startsWith(name) })
+      expect(address()).toBe(`${site.url}/work`)
+      expect(key('Back').hasAttribute('disabled')).toBe(true)
 
-      await user.keyboard('{ArrowRight}')
-      expect(within(player).getByText(`2 / ${total}`)).toBeTruthy()
-      await user.keyboard('{End}')
-      expect(within(player).getByText(`${total} / ${total}`)).toBeTruthy()
-      await user.keyboard('{ArrowLeft}')
-      expect(within(player).getByText(`${total - 1} / ${total}`)).toBeTruthy()
-
-      // Escape stops the deck, not the window under it, and never the URL.
-      await user.keyboard('{Escape}')
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-      expect(windowOrder()[0]).toBe('work')
-      expect(document.activeElement).toBe(play)
+      // A company links to its page, but reads in the window: its roles,
+      // their highlights, and its showcase.
+      expect(link(nerdStreet.name).getAttribute('href')).toBe(
+        `/work/${nerdStreet.slug}`,
+      )
+      await user.click(link(nerdStreet.name))
       expect(pathname()).toBe('/')
+      expect(address()).toBe(`${site.url}/work/${nerdStreet.slug}`)
+      expect(heading().textContent).toBe(nerdStreet.name)
+      expect(document.activeElement).toBe(heading())
+      for (const r of nerdStreet.roles)
+        expect(windowEl('work').textContent).toContain(r.role)
+
+      // A piece of its showcase, nested under it.
+      await user.click(
+        work.getByRole('link', { name: `Learn more about ${piece!.name}` }),
+      )
+      expect(address()).toBe(
+        `${site.url}/work/${nerdStreet.slug}/${piece!.slug}`,
+      )
+      expect(heading().textContent).toBe(piece!.name)
+      expect(
+        work
+          .getByRole('link', { name: 'Open in a new tab' })
+          .getAttribute('href'),
+      ).toBe(`/work/${nerdStreet.slug}/${piece!.slug}`)
+
+      // A company from its section's folder on the bookmarks bar.
+      const bookmarks = within(
+        work.getByRole('navigation', { name: 'Bookmarks' }),
+      )
+      await user.click(bookmarks.getByRole('button', { name: other.section }))
+      const folder = within(work.getByRole('menu', { name: other.section }))
+      await user.click(folder.getByRole('menuitem', { name: other.name }))
+      expect(work.queryByRole('menu')).toBeNull()
+      expect(heading().textContent).toBe(other.name)
+      expect(windowEl('work').textContent).toContain(other.roles[0]!.summary)
+      expect(pathname()).toBe('/')
+
+      // Back, forward, and home.
+      await user.click(key('Back'))
+      expect(heading().textContent).toBe(piece!.name)
+      await user.click(key('Forward'))
+      expect(heading().textContent).toBe(other.name)
+      expect(key('Forward').hasAttribute('disabled')).toBe(true)
+      await user.click(key('Home'))
+      expect(address()).toBe(`${site.url}/work`)
+      expect(document.activeElement).toBe(key('Home'))
+      // Back at the start, focus moves on from the key gone out of use.
+      for (let i = 0; i < 4; i++) await user.click(key('Back'))
+      expect(address()).toBe(`${site.url}/work`)
+      expect(document.activeElement).toBe(link(nerdStreet.name))
+    })
+
+    it('closes a bookmarks folder with Escape, leaving the window open', async () => {
+      const { user } = await renderDesktop('/')
+      await user.click(dockLink('work'))
+      const work = within(await screen.findByRole('region', { name: 'Work' }))
+      const bookmarks = within(
+        work.getByRole('navigation', { name: 'Bookmarks' }),
+      )
+      await user.click(bookmarks.getByRole('button', { name: 'Career' }))
+      const menu = within(work.getByRole('menu', { name: 'Career' }))
+      expect(document.activeElement).toBe(menu.getAllByRole('menuitem')[0])
+      await user.keyboard('{ArrowDown}')
+      expect(document.activeElement).toBe(menu.getAllByRole('menuitem')[1])
+      await user.keyboard('{Escape}')
+      expect(work.queryByRole('menu')).toBeNull()
+      expect(document.activeElement).toBe(
+        bookmarks.getByRole('button', { name: 'Career' }),
+      )
+      expect(windowOrder()[0]).toBe('work')
+    })
+
+    it('bookmarks LinkedIn and GitHub, each to open in a new tab', async () => {
+      const { user } = await renderDesktop('/')
+      await user.click(dockLink('work'))
+      const work = within(await screen.findByRole('region', { name: 'Work' }))
+      const bookmarks = within(
+        work.getByRole('navigation', { name: 'Bookmarks' }),
+      )
+      for (const label of ['LinkedIn', 'GitHub']) {
+        const link = bookmarks.getByRole('link', {
+          name: new RegExp(`^${label}\\s*\\(opens in a new tab\\)$`),
+        })
+        expect(link.getAttribute('target')).toBe('_blank')
+        expect(link.getAttribute('href')).toMatch(/^https:\/\//)
+      }
     })
 
     it('opens a closed window from the system menu, focused', async () => {

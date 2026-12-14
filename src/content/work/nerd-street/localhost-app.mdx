@@ -1,0 +1,34 @@
+{/* The Localhost App's page, from the deck's draft: rewrite freely. Its
+    name, summary, and details come from site.ts. Parts: <Stats> holding
+    <Stat value="…" label="…" />s, and <Shot src={…} alt="…" width={…}
+    height={…} caption="…" />, the image imported at the top of this
+    file. */}
+
+<Stats>
+  <Stat value="8 weeks" label="from kickoff to the paid-session flow on TestFlight" />
+  <Stat value="3 platforms" label="every screen in one design system: web, iOS, and Android" />
+  <Stat value="2 stores" label="launched on the App Store and Google Play" />
+</Stats>
+
+## The brief
+
+Players walk into a venue, pay for time, and sit down at a PC. The app had to do all of it from their phone. I built it as lead mobile engineer, with a Node.js API behind it, Stripe payments, and a link into the venues' PC-management system.
+
+## The paid-session flow
+
+- Sign up
+- Save a card with Stripe
+- Buy a bundle of time
+- Unlock a PC at the venue
+
+{/* <Shot> the flow, screen by screen */}
+
+## How it's built
+
+- **Payments, done carefully:** cards are only ever tokenized on the device, and every card operation runs on the server.
+- **Built to change:** the app's data sits behind custom React hooks, so when the API later moved from REST to GraphQL, not one screen had to change.
+- **One design system:** built in Storybook, rendering every screen on web, iOS, and Android.
+
+## Shipped
+
+The next year I moved the app to bare React Native, added component, unit, and Detox end-to-end tests, and launched it on both app stores.

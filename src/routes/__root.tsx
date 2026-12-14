@@ -14,7 +14,7 @@ import { Desktop } from '#/components/Desktop'
 import { ogImage, pageHead } from '#/lib/seo'
 import { site } from '#/lib/site'
 import { themeBootScript } from '#/lib/theme'
-import { NOT_FOUND_PATH, isDeckPage, isHome } from '#/lib/windows'
+import { NOT_FOUND_PATH, isHome, isWorkPage } from '#/lib/windows'
 
 // Inlined rather than linked: the stylesheet was the only render-blocking
 // request, an extra round trip before first paint on a slow connection. It
@@ -131,16 +131,15 @@ export const Route = createRootRoute({
   errorComponent: RootError,
 })
 
-/** The desktop, at its one URL and for every unknown one, or a deck on
- *  a page of its own. */
+/** The desktop, at its one URL and for every unknown one, or a Work page
+ *  on its own. */
 function Root() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  return isDeckPage(pathname) ? <Outlet /> : <Desktop />
+  return isWorkPage(pathname) ? <Outlet /> : <Desktop />
 }
 
-/** Whether a URL has a page behind it: the desktop's, a Work page, or a
- *  deck's. */
-const isPage = (pathname: string) => isHome(pathname) || isDeckPage(pathname)
+/** Whether a URL has a page behind it: the desktop's, or a Work page. */
+const isPage = (pathname: string) => isHome(pathname) || isWorkPage(pathname)
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   useThemeColor()

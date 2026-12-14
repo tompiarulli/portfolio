@@ -1,5 +1,4 @@
 import { execSync } from 'node:child_process'
-import { readdirSync } from 'node:fs'
 
 import { cloudflare } from '@cloudflare/vite-plugin'
 import mdx from '@mdx-js/rollup'
@@ -93,7 +92,7 @@ export default defineConfig({
     !isTest && cloudflare({ viteEnvironment: { name: 'ssr' } }),
     !isTest && cloudflareHeaders,
     tailwindcss(),
-    // The decks (src/content/decks/), compiled to React
+    // The Work pages' write-ups (src/content/work/), compiled to React
     // at build time. It runs before React's plugin, which then reads the
     // result like any other module.
     { enforce: 'pre', ...mdx() },
@@ -113,16 +112,27 @@ export default defineConfig({
             prerender: { outputPath: '/404.html' },
             sitemap: { exclude: true },
           },
-          // Each deck on a page of its own, playing, to share. Written as
-          // work/<slug>.html, not work/<slug>/index.html, which Cloudflare
-          // would serve with a trailing slash, redirecting there.
-          ...readdirSync('src/content/decks')
-            .filter((f) => f.endsWith('.mdx'))
-            .map((f) => `/work/${f.slice(0, -'.mdx'.length)}`)
-            .map((path) => ({
-              path,
-              prerender: { outputPath: `${path}.html` },
-            })),
+          // The Work pages on their own: the list, each company, and each
+          // piece of its showcase. Written as work.html,
+          // work/<company>.html and work/<company>/<piece>.html, not into
+          // folders, which Cloudflare would serve with a trailing slash,
+          // redirecting there. The list's route is found as /work/ too: the
+          // same page, so it's left out.
+          ...[
+            '/work',
+            ...site.work.flatMap((c) => [
+              `/work/${c.slug}`,
+              ...c.showcase.map((s) => `/work/${c.slug}/${s.slug}`),
+            ]),
+          ].map((path) => ({
+            path,
+            prerender: { outputPath: `${path}.html` },
+          })),
+          {
+            path: '/work/',
+            prerender: { enabled: false },
+            sitemap: { exclude: true },
+          },
         ],
         sitemap: { host: site.url },
       }),

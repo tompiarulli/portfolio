@@ -170,14 +170,16 @@
    [data-theme] so Settings can preview each theme in place. */
 :root,
 [data-theme] {
-  /* The decks (src/components/decks/): slides on a stage of their own,
-     whatever the theme; the player around them is the theme's. */
-  --deck-bg: #111111;
-  --deck-ink: #f4f1ea;
-  --deck-muted: #a9a49b;
-  --deck-accent: #f2b84b;
-  --deck-font: 'Geist', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --deck-text: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* The Work pages (src/components/work/): a small site of their own, read
+     in the Work window, which plays the browser, or alone at /work. They
+     keep their own look whatever the theme; the browser around them is
+     the theme's. */
+  --page: #fbfaf7;
+  --page-ink: #141414;
+  --page-muted: #5c5c5c;
+  --page-rule: #141414;
+  --page-font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --page-display: ui-serif, Georgia, 'Times New Roman', serif;
   /* Text font, and the monospace for titles, labels and the terminal:
      the same face unless a theme sets both. */
   --font-ui: 'Iosevka', ui-monospace, monospace;

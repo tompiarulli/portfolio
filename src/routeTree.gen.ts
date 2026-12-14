@@ -10,43 +10,63 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as WorkDeckRouteImport } from './routes/work/$deck'
+import { Route as WorkIndexRouteImport } from './routes/work/index'
+import { Route as WorkCompanyIndexRouteImport } from './routes/work/$company/index'
+import { Route as WorkCompanyPieceRouteImport } from './routes/work/$company/$piece'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WorkDeckRoute = WorkDeckRouteImport.update({
-  id: '/work/$deck',
-  path: '/work/$deck',
+const WorkIndexRoute = WorkIndexRouteImport.update({
+  id: '/work/',
+  path: '/work/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkCompanyIndexRoute = WorkCompanyIndexRouteImport.update({
+  id: '/work/$company/',
+  path: '/work/$company/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkCompanyPieceRoute = WorkCompanyPieceRouteImport.update({
+  id: '/work/$company/$piece',
+  path: '/work/$company/$piece',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/work/$deck': typeof WorkDeckRoute
+  '/work/': typeof WorkIndexRoute
+  '/work/$company/$piece': typeof WorkCompanyPieceRoute
+  '/work/$company/': typeof WorkCompanyIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/work/$deck': typeof WorkDeckRoute
+  '/work': typeof WorkIndexRoute
+  '/work/$company/$piece': typeof WorkCompanyPieceRoute
+  '/work/$company': typeof WorkCompanyIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/work/$deck': typeof WorkDeckRoute
+  '/work/': typeof WorkIndexRoute
+  '/work/$company/$piece': typeof WorkCompanyPieceRoute
+  '/work/$company/': typeof WorkCompanyIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/work/$deck'
+  fullPaths: '/' | '/work/' | '/work/$company/$piece' | '/work/$company/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/work/$deck'
-  id: '__root__' | '/' | '/work/$deck'
+  to: '/' | '/work' | '/work/$company/$piece' | '/work/$company'
+  id: '__root__' | '/' | '/work/' | '/work/$company/$piece' | '/work/$company/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  WorkDeckRoute: typeof WorkDeckRoute
+  WorkIndexRoute: typeof WorkIndexRoute
+  WorkCompanyPieceRoute: typeof WorkCompanyPieceRoute
+  WorkCompanyIndexRoute: typeof WorkCompanyIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,11 +78,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/work/$deck': {
-      id: '/work/$deck'
-      path: '/work/$deck'
-      fullPath: '/work/$deck'
-      preLoaderRoute: typeof WorkDeckRouteImport
+    '/work/': {
+      id: '/work/'
+      path: '/work'
+      fullPath: '/work/'
+      preLoaderRoute: typeof WorkIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/work/$company/': {
+      id: '/work/$company/'
+      path: '/work/$company'
+      fullPath: '/work/$company/'
+      preLoaderRoute: typeof WorkCompanyIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/work/$company/$piece': {
+      id: '/work/$company/$piece'
+      path: '/work/$company/$piece'
+      fullPath: '/work/$company/$piece'
+      preLoaderRoute: typeof WorkCompanyPieceRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -70,7 +104,9 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  WorkDeckRoute: WorkDeckRoute,
+  WorkIndexRoute: WorkIndexRoute,
+  WorkCompanyPieceRoute: WorkCompanyPieceRoute,
+  WorkCompanyIndexRoute: WorkCompanyIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

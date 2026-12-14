@@ -25,6 +25,11 @@ describe('work', () => {
     expect(years(role('2020-01', '2020-12'))).toBe('2020')
   })
 
+  it('says Present for one still going', () => {
+    expect(dates(role('2026-09', 'present'))).toBe('Sep 2026 – Present')
+    expect(years(role('2026-09', 'present'))).toBe('2026–Present')
+  })
+
   it('spans every role at a company', () => {
     const company: Company = {
       name: 'A',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { DECKS } from '#/lib/decks'
-import { NOT_FOUND_PATH, initialStack, isDeckPage, isHome } from '#/lib/windows'
+import { site } from '#/lib/site'
+import { NOT_FOUND_PATH, initialStack, isHome, isWorkPage } from '#/lib/windows'
 
 describe('isHome', () => {
   it('is true for the root, with or without trailing slashes', () => {
@@ -44,11 +44,21 @@ describe('initialStack', () => {
   })
 })
 
-describe('isDeckPage', () => {
-  it('knows each deck, and nothing else under /work', () => {
-    for (const d of DECKS) expect(isDeckPage(`/work/${d.slug}`)).toBe(true)
-    expect(isDeckPage('/work')).toBe(false)
-    expect(isDeckPage('/work/nope')).toBe(false)
-    expect(isDeckPage('/work/nerd-street/localhost-app')).toBe(false)
+describe('isWorkPage', () => {
+  it('knows the list, each company and each showcase piece', () => {
+    expect(isWorkPage('/work')).toBe(true)
+    expect(isWorkPage('/work/')).toBe(true)
+    for (const c of site.work) {
+      expect(isWorkPage(`/work/${c.slug}`)).toBe(true)
+      for (const s of c.showcase)
+        expect(isWorkPage(`/work/${c.slug}/${s.slug}`)).toBe(true)
+    }
+  })
+
+  it('knows nothing else under /work', () => {
+    expect(isWorkPage('/work/nope')).toBe(false)
+    expect(isWorkPage('/work/nerd-street/nope')).toBe(false)
+    expect(isWorkPage('/work/nerd-street/localhost-app/more')).toBe(false)
+    expect(isWorkPage('/')).toBe(false)
   })
 })

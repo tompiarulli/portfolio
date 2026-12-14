@@ -11,12 +11,12 @@ export const slug = (name: string) =>
 
 /** Where the Work pages file a company, and the folders on the Work
  *  window's bookmarks bar. */
-export type Section = 'Career' | 'Side Projects' | 'Community' | 'Education'
+export type Section = 'Career' | 'Side Projects' | 'Community'
 
 export type Role = {
   role: string
   /** First and last month, as `YYYY-MM`, or year as `YYYY` where the
-   *  month isn't known. */
+   *  month isn't known; `present` for one still going. */
   start: string
   end: string
   /** The role in a sentence or two, for `work.txt` in the Terminal, and
@@ -49,7 +49,8 @@ export type Showcase = {
  *  its showcase. */
 export type Company = {
   name: string
-  /** Its name as a file name, `nerd-street`, set from it. */
+  /** Its name as a file name, `nerd-street`, set from it: the part
+   *  before any ` + ` or ` (`, so `III Tech + STIIIZY` is `iii-tech`. */
   slug: string
   section: Section
   /** What the company does, in a line. */
@@ -169,6 +170,27 @@ export const site = {
         ],
       },
       {
+        name: 'TomOS (Portfolio)',
+        section: 'Side Projects',
+        about: 'This site: a portfolio styled as a late-90s desktop',
+        roles: [
+          {
+            role: 'Creator',
+            start: '2026-09',
+            end: 'present',
+            summary:
+              'Designed and built this site, a portfolio styled as a late-90s desktop OS, in React 19, TanStack Start, and Tailwind 4, prerendered and served from Cloudflare Workers.',
+            highlights: [
+              'Four themes, each with its own colours, fonts, menu mark, backdrop, and restart sequence',
+              "Backdrops hand-written in canvas and WebGL, lazy-loaded so the desktop's first paint stays small",
+              'Every page prerendered to static HTML, held to Lighthouse budgets of 0.95 for performance and 1 for accessibility, best practices, and SEO',
+              'A travel player of footage from my own trips, and this Work browser',
+            ],
+          },
+        ],
+        showcase: [],
+      },
+      {
         name: '2028 Games Guide',
         section: 'Side Projects',
         about:
@@ -190,7 +212,7 @@ export const site = {
         showcase: [],
       },
       {
-        name: 'III Tech',
+        name: 'III Tech + STIIIZY',
         section: 'Career',
         about: 'Omnichannel delivery platform startup',
         roles: [
@@ -206,21 +228,6 @@ export const site = {
               'Managed pilot scope directly with the client, including data-integration boundaries and delivery and cancellation rules',
               'Owned QA and acceptance through beta: TestFlight build testing, sprint-card sign-off, and user-facing copy and flow decisions',
             ],
-          },
-        ],
-        showcase: [],
-      },
-      {
-        name: 'Travel Break',
-        section: 'Career',
-        roles: [
-          {
-            role: 'Travel break',
-            start: '2018-04',
-            end: '2019-06',
-            summary:
-              'Traveled around the world while prototyping independent product ideas.',
-            highlights: [],
           },
         ],
         showcase: [],
@@ -247,7 +254,7 @@ export const site = {
         showcase: [],
       },
       {
-        name: 'Sinq Technologies',
+        name: 'Sinq + BAYADA',
         section: 'Career',
         about: 'Home care visit and caregiver management startup',
         roles: [
@@ -268,7 +275,7 @@ export const site = {
         showcase: [],
       },
       {
-        name: 'AMMO',
+        name: 'AMMO + World Bank',
         section: 'Career',
         roles: [
           {
@@ -378,30 +385,13 @@ export const site = {
         ],
         showcase: [],
       },
-      {
-        name: 'Penn State',
-        section: 'Education',
-        about: 'Minors in Political Science and Global Security',
-        roles: [
-          {
-            role: 'B.S., Security and Risk Analysis',
-            start: '2006',
-            end: '2011',
-            summary:
-              'Bachelor of Science in Security and Risk Analysis, with minors in Political Science and Global Security.',
-            highlights: [
-              'Man of the Year, Penn State Greek Life (2011), awarded each year to one of 5,000+ members; the citation recognized student safety reforms and community leadership',
-              'President of Phi Kappa Tau and of the Order of Omega honor society, and VP of Risk Management for the Interfraternity Council',
-              'Member of the Skull & Bones honor society',
-            ],
-          },
-        ],
-        showcase: [],
-      },
     ] satisfies CompanyDraft[]
   ).map((c) => ({
     ...c,
-    slug: slug(c.name),
+    // A company goes by its own name alone, without its client or a
+    // note: `III Tech + STIIIZY` is `iii-tech`, `TomOS (Portfolio)` is
+    // `tomos`.
+    slug: slug(c.name.split(/ \+ | \(/)[0]!),
     showcase: c.showcase.map((s) => ({ ...s, slug: slug(s.name) })),
   })) satisfies Company[],
   /** Before the link to LinkedIn under the Work list. */
