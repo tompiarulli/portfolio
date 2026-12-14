@@ -59,6 +59,9 @@ export function Work() {
   const fromPage = useRef(false)
   const was = useRef<string | null>(null)
 
+  // The bookmarks folder open, if one is: one at a time, as in a browser.
+  const [folder, setFolder] = useState<string | null>(null)
+
   const path = history.paths[history.at]!
   const shown = workPage(path)
 
@@ -167,6 +170,8 @@ export function Work() {
                 shown?.kind === 'index' ? null : (shown?.company ?? null)
               }
               onPick={go}
+              open={folder === s.name}
+              setOpen={setFolder}
             />
           ))}
           {OUTSIDE.map((p) => (
@@ -199,20 +204,27 @@ export function Work() {
 /** A folder on the bookmarks bar: a key with its name, opening a menu of
  *  its companies under it, drawn and worked like the Travel player's
  *  channels. Arrow keys walk it, Home and End jump to the ends, Escape
- *  closes. */
+ *  closes. The bar keeps which folder is open, so with one open, pointing
+ *  at another opens that one instead, as a browser's bookmarks bar does. */
 function Folder({
   name,
   companies,
   current,
   onPick,
+  open,
+  setOpen,
 }: {
   name: string
   companies: Company[]
   /** The company whose page, or showcase piece, is shown, if one is. */
   current: Company | null
   onPick: (path: string) => void
+  open: boolean
+  /** Sets the bar's open folder, by name. */
+  setOpen: (update: (open: string | null) => string | null) => void
 }) {
-  const [open, setOpen] = useState(false)
+  // Closes this folder, if it's still the one open.
+  const shut = () => setOpen((o) => (o === name ? null : o))
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -220,11 +232,11 @@ function Folder({
   useEffect(() => {
     if (!open) return
     const onDown = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false)
+      if (!root.current?.contains(e.target as Node)) shut()
     }
     document.addEventListener('pointerdown', onDown)
     return () => document.removeEventListener('pointerdown', onDown)
-  }, [open])
+  })
 
   const items = () => [
     ...(list.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? []),
@@ -236,7 +248,7 @@ function Folder({
   }, [open])
 
   const close = () => {
-    setOpen(false)
+    shut()
     button.current?.focus()
   }
 
@@ -272,7 +284,7 @@ function Folder({
       onKeyDownCapture={onEscape}
       // Tabbing out of the menu closes it, as clicking away does.
       onBlur={(e) => {
-        if (open && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)
+        if (open && !e.currentTarget.contains(e.relatedTarget)) shut()
       }}
       className="relative"
     >
@@ -281,11 +293,16 @@ function Folder({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpen((o) => (o === name ? null : name))}
+        // With another folder open, pointing at this one opens it instead.
+        onPointerEnter={(e) => {
+          if (e.pointerType !== 'mouse') return
+          setOpen((o) => (o !== null && o !== name ? name : o))
+        }}
         onKeyDown={(e) => {
           if (e.key !== 'ArrowDown') return
           e.preventDefault()
-          setOpen(true)
+          setOpen(() => name)
         }}
         className={`flex cursor-pointer items-center gap-1.5 rounded-(--close-radius) px-2 py-0.5 whitespace-nowrap -outline-offset-2 outline-current outline-dotted not-focus-visible:outline-none pointer-coarse:py-2 ${
           open ? 'bg-(--accent) text-(--on-accent)' : 'hover:bg-(--accent)/20'

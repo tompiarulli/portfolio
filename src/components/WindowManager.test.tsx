@@ -180,6 +180,27 @@ describe('window manager', () => {
       expect(windowOrder()[0]).toBe('work')
     })
 
+    it('opens another bookmarks folder by pointing at it, with one open', async () => {
+      const { user } = await renderDesktop('/')
+      await user.click(dockLink('work'))
+      const work = within(await screen.findByRole('region', { name: 'Work' }))
+      const bookmarks = within(
+        work.getByRole('navigation', { name: 'Bookmarks' }),
+      )
+      const folder = (name: string) => bookmarks.getByRole('button', { name })
+
+      // With none open, pointing opens nothing.
+      await user.hover(folder('Community'))
+      expect(work.queryByRole('menu')).toBeNull()
+
+      await user.click(folder('Career'))
+      expect(work.getByRole('menu', { name: 'Career' })).toBeTruthy()
+      await user.hover(folder('Community'))
+      expect(work.getAllByRole('menu')).toHaveLength(1)
+      expect(work.getByRole('menu', { name: 'Community' })).toBeTruthy()
+      expect(folder('Career').getAttribute('aria-expanded')).toBe('false')
+    })
+
     it('bookmarks LinkedIn and GitHub, each to open in a new tab', async () => {
       const { user } = await renderDesktop('/')
       await user.click(dockLink('work'))
