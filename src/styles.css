@@ -263,11 +263,11 @@
      filter; the scan lines are --tv-scan every --tv-scan-size; the
      vignette darkens to --tv-vignette from --tv-vignette-from out. */
   --tv-off: var(--off);
-  --tv-filter: grayscale(1) sepia(1) hue-rotate(65deg) saturate(2.4)
-    contrast(1.3) brightness(0.85) blur(0.3px);
-  --tv-scan: rgb(0 0 0 / 0.45);
+  --tv-filter: grayscale(1) sepia(0.6) hue-rotate(65deg) saturate(1.8)
+    contrast(1.05) brightness(1.05) blur(0.2px);
+  --tv-scan: rgb(0 0 0 / 0.25);
   --tv-scan-size: 3px;
-  --tv-vignette: rgb(0 0 0 / 0.75);
+  --tv-vignette: rgb(0 0 0 / 0.55);
   --tv-vignette-from: 50%;
   /* Its display's lettering, glowing like the phosphor under it. */
   --tv-osd: #aef5c0;
