@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 
 import type { ShutDownProps, StartScreenProps } from '#/components/start'
 import { build } from '#/lib/build'
+import { backdropDrained } from '#/lib/power'
 import { site } from '#/lib/site'
 
 /** White Rabbit's shut down: no card, a shell pane over the rain, where
@@ -20,9 +21,27 @@ export function Down({ onDone }: ShutDownProps) {
     at: next(i === all.length - 1 ? HOLD : LINE),
   }))
   const offAt = next(0)
+  // Done once the pane has gone and the rain has drained off the screen,
+  // so the start screen never covers it mid-fall (or after DRAIN_MAX
+  // regardless).
   useEffect(() => {
-    const t = setTimeout(onDone, offAt + DIM + DARK)
-    return () => clearTimeout(t)
+    let frame = 0
+    const t = setTimeout(
+      () => {
+        const giveUp = performance.now() + DRAIN_MAX
+        const wait = () => {
+          if (backdropDrained() !== false || performance.now() > giveUp)
+            onDone()
+          else frame = requestAnimationFrame(wait)
+        }
+        wait()
+      },
+      offAt + DIM + DARK,
+    )
+    return () => {
+      clearTimeout(t)
+      cancelAnimationFrame(frame)
+    }
   }, [offAt, onDone])
   return (
     <div
@@ -357,3 +376,5 @@ const HALT = 'shutdown -h now'
 const HOLD = 400
 const DIM = 700
 const DARK = 0
+// The longest the shut down waits on the rain to drain, in ms.
+const DRAIN_MAX = 4000
