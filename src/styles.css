@@ -1129,7 +1129,7 @@ body {
   --clear: calc(min(var(--depth), 3) * 80ms);
   --window-down: clear-up 360ms steps(12) var(--clear) both;
   --window-down-edge: clear-cursor 360ms steps(12) var(--clear);
-  --repaint: calc(280ms + min(var(--layer), 3) * 80ms);
+  --repaint: calc(40ms + min(var(--layer), 3) * 80ms);
   --window-boot: draw-down 360ms steps(12) var(--repaint) both;
   --window-boot-edge:
     repaint-cursor 360ms steps(12) var(--repaint) backwards,
@@ -2340,18 +2340,11 @@ body {
     clip-path: inset(0);
   }
 }
-/* Leaving, its ground steps away top to bottom, as the panes on it have
-   closed (their delays are in Rabbit.tsx). */
-.console-wipe {
-  animation: console-wipe 360ms steps(6) 430ms forwards;
-}
-@keyframes console-wipe {
-  from {
-    clip-path: inset(0);
-  }
-  to {
-    clip-path: inset(100% 0 0 0);
-  }
+/* Leaving, the whole console fades at once, panes and all, onto the
+   rain, which is already falling again; the windows draw down as it goes
+   (--repaint). */
+.console-out {
+  animation: fade-out 250ms ease-out forwards;
 }
 /* Its shut down's pane fading once the shut down's done, at --at
    (--at inherits from the shut down), quickly at first and easing out.

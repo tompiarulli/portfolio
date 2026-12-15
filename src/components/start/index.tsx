@@ -71,7 +71,7 @@ export const DOWN_AT: Partial<Record<Theme, number>> = {
 /** How long each start screen's exit plays, in ms; none without motion. */
 export const START_EXITS: Record<Theme, number> = {
   orbital: 700,
-  rabbit: 790,
+  rabbit: 250,
   steamboat: 650,
   traveler: 550,
 }

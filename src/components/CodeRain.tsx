@@ -127,10 +127,11 @@ export default function CodeRain({
 
     // Restart drains the rain: from the shut down on, it falls faster and
     // faster (RAMP), drops yet to enter never do, and none fall again once
-    // they're through. Booting, it all falls again from the top (lib/power).
+    // they're through. As the start screen leaves, it all falls again from
+    // the top, so the console clears onto rain (lib/power).
     const draining = () => {
       const s = stage()
-      return s !== undefined && s !== 'closing'
+      return s === 'down' || s === 'title'
     }
     let drained = draining()
     // How long it's been draining, in seconds.
