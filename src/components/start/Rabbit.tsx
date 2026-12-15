@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
 import type { ShutDownProps, StartScreenProps } from '#/components/start'
@@ -8,37 +8,42 @@ import { site } from '#/lib/site'
 /** White Rabbit's shut down: no card, a shell pane over the rain, where
  *  the start screen's boot pane will be. Root types the halt and the
  *  system's messages print a line at a time, as the rain gathers speed
- *  and drains off the foot of the screen (CodeRain). Then the screen clears
- *  at once to the console's ground, and the start screen prints over it. */
+ *  and drains off the foot of the screen (CodeRain). Then the pane fades
+ *  away, and the start screen comes up on the dark. */
 export function Down({ onDone }: ShutDownProps) {
   const next = clock(PANE)
   const paneAt = next(LINE)
   const commandAt = next(HALT.length * CHAR + LINE)
-  const lines = site.shutdown.halt.map((text) => ({ text, at: next(LINE) }))
-  const clearAt = next(HOLD)
+  // The screen goes HOLD after the last line, "Power down.", prints.
+  const lines = site.shutdown.halt.map((text, i, all) => ({
+    text,
+    at: next(i === all.length - 1 ? HOLD : LINE),
+  }))
+  const offAt = next(0)
   useEffect(() => {
-    const t = setTimeout(onDone, clearAt + CLEAR)
+    const t = setTimeout(onDone, offAt + DIM + DARK)
     return () => clearTimeout(t)
-  }, [clearAt, onDone])
+  }, [offAt, onDone])
   return (
-    <div className="pointer-events-none absolute inset-0 font-mono text-[12px] leading-[1.35] whitespace-pre text-(--ink) sm:text-[14px]">
-      <Pane
-        title="tty1"
-        at={paneAt}
-        out={{ style: {}, className: '' }}
-        className="inset-x-2 top-[20%] sm:inset-x-auto sm:top-[28%] sm:left-[10%] sm:w-[min(760px,70%)]"
-      >
-        <Command at={commandAt} command={HALT} />
-        {lines.map(({ text, at }, i) => (
-          <Out key={i} at={at}>
-            {text || ' '}
-          </Out>
-        ))}
-      </Pane>
-      <div
-        style={{ '--at': `${clearAt}ms` } as CSSProperties}
-        className="print-line absolute inset-0 bg-(--terminal)"
-      />
+    <div
+      style={{ '--at': `${offAt}ms` } as CSSProperties}
+      className="pointer-events-none absolute inset-0 font-mono text-[12px] leading-[1.35] whitespace-pre text-(--ink) sm:text-[14px]"
+    >
+      <div className="pane-off">
+        <Pane
+          title="tty1"
+          at={paneAt}
+          out={{ style: {}, className: '' }}
+          className="inset-x-2 top-[20%] sm:inset-x-auto sm:top-[28%] sm:left-[10%] sm:w-[min(760px,70%)]"
+        >
+          <Command at={commandAt} command={HALT} />
+          {lines.map(({ text, at }, i) => (
+            <Out key={i} at={at}>
+              {text || ' '}
+            </Out>
+          ))}
+        </Pane>
+      </div>
     </div>
   )
 }
@@ -49,7 +54,9 @@ export function Down({ onDone }: ShutDownProps) {
  *  and a status line along the foot; two shell panes open over it, one
  *  listing the desktop's stopped programs, the other booting the system:
  *  the build and the session print, and the cursor waits after the prompt as an
- *  alert box comes up. Commands type a character at a time; their output
+ *  alert box comes up. It opens on the bare, dark console, where the
+ *  firmware counts its memory, probes its devices and clears before
+ *  the login prints. Commands type a character at a time; their output
  *  prints a line at a time. Leaving, the panes close front to back, the
  *  banner and status line clear, and the ground steps away top to bottom
  *  onto the desktop. */
@@ -62,7 +69,18 @@ export function Start({ leaving }: StartScreenProps) {
       : '',
   })
 
-  const next = clock(BANNER_AT)
+  const fw = clock(FIRMWARE_AT)
+  const fwName = fw(FW_LINE)
+  const memoryAt = fw(COUNT + FW_LINE)
+  const probes = site.shutdown.firmware.probes.map((text) => ({
+    text,
+    at: fw(FW_LINE),
+  }))
+  const fwBoot = fw(FW_HOLD)
+  const clearAt = fw(FW_GAP)
+  const consoleAt = fw(0)
+
+  const next = clock(consoleAt + BANNER_AT)
   const banner = site.shutdown.banner.map((text) => ({ text, at: next(ROW) }))
 
   next(PANE - ROW)
@@ -93,6 +111,33 @@ export function Start({ leaving }: StartScreenProps) {
         className={`absolute inset-0 bg-(--terminal) ${leaving ? 'console-wipe' : ''}`}
       />
 
+      {/* The firmware, on the bare screen before the console's up. */}
+      <div
+        style={{ '--clear': `${clearAt}ms` } as CSSProperties}
+        className="clear-line absolute top-[6vh] left-[4vw]"
+      >
+        <Out at={fwName}>{site.shutdown.firmware.name}</Out>
+        <Out at={fwName}> </Out>
+        <Out at={memoryAt}>
+          {'Memory test: '}
+          <Count at={memoryAt} to={site.shutdown.firmware.memory} />
+          {'K'}
+          <span
+            style={{ '--at': `${memoryAt + COUNT}ms` } as CSSProperties}
+            className="print-line"
+          >
+            {' OK'}
+          </span>
+        </Out>
+        <Out at={memoryAt}> </Out>
+        {probes.map(({ text, at }, i) => (
+          <Out key={i} at={at}>
+            {text || ' '}
+          </Out>
+        ))}
+        <Out at={fwBoot}>{site.shutdown.firmware.boot}</Out>
+      </div>
+
       {/* The login banner, under the menu mark. */}
       <div
         style={out(OUT.chrome).style}
@@ -105,14 +150,25 @@ export function Start({ leaving }: StartScreenProps) {
         ))}
       </div>
 
-      {/* The screen's ruled edge, with the status line along its foot. */}
+      {/* The screen's ruled edge, with the status line along its foot,
+          as the console comes up. */}
       <div
-        style={out(OUT.chrome).style}
-        className={`fade-in absolute inset-[6px] border border-current sm:inset-[10px] ${out(OUT.chrome).className}`}
+        style={
+          {
+            '--at': `${consoleAt}ms`,
+            ...out(OUT.chrome).style,
+          } as CSSProperties
+        }
+        className={`print-line absolute inset-[6px] border border-current sm:inset-[10px] ${out(OUT.chrome).className}`}
       />
       <div
-        style={out(OUT.chrome).style}
-        className={`fade-in absolute inset-x-[6px] bottom-[6px] grid grid-cols-3 border-t border-current px-[4vw] py-[4px] sm:inset-x-[10px] sm:bottom-[10px] ${out(OUT.chrome).className}`}
+        style={
+          {
+            '--at': `${consoleAt}ms`,
+            ...out(OUT.chrome).style,
+          } as CSSProperties
+        }
+        className={`print-line absolute inset-x-[6px] bottom-[6px] grid grid-cols-3 border-t border-current px-[4vw] py-[4px] sm:inset-x-[10px] sm:bottom-[10px] ${out(OUT.chrome).className}`}
       >
         <span>{build.commit}</span>
         <span className="text-center">1:tty1</span>
@@ -208,6 +264,22 @@ function Pane({
   )
 }
 
+/** The memory test's count, running up to `to` over COUNT from `at`, in
+ *  steps of 64K, as it's checked. */
+function Count({ at, to }: { at: number; to: number }) {
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    const start = performance.now() + at
+    let frame = requestAnimationFrame(function tick(now) {
+      const p = Math.min(Math.max((now - start) / COUNT, 0), 1)
+      setN(Math.floor((to * p) / 64) * 64)
+      if (p < 1) frame = requestAnimationFrame(tick)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [at, to])
+  return <>{String(n).padStart(String(to).length)}</>
+}
+
 /** A line of output, printed whole at `at`. */
 function Out({
   at,
@@ -288,23 +360,34 @@ const PS = [
   '  216 tty1   T     settings',
 ]
 
-// The pace: when the banner starts; the pause before a pane comes up;
-// how long one character takes to type; and the pause after each row of
-// a listing and each line.
+// The firmware's pace: it starts a beat into the dark, prints quicker
+// than the shell, counts its memory over COUNT, holds on its last line,
+// then clears, and the console comes up FW_GAP later.
+const FIRMWARE_AT = 1000
+const FW_LINE = 78
+const COUNT = 800
+const FW_HOLD = 600
+const FW_GAP = 300
+
+// The console's pace: when the banner starts once it's up; the pause
+// before a pane comes up; how long one character takes to type; and the
+// pause after each row of a listing and each line.
 const BANNER_AT = 200
 
 /** When each piece vanishes as the screen leaves, in ms; the ground's
  *  wipe follows the last (see .console-wipe in styles.css). */
 const OUT = { alert: 0, boot: 120, ps: 240, chrome: 360 }
-const PANE = 300
-const CHAR = 30
+const PANE = 260
+const CHAR = 26
 // The prompt types quicker than the commands, being the system's.
-const PROMPT_CHAR = 22
-const ROW = 50
-const LINE = 220
+const PROMPT_CHAR = 19
+const ROW = 42
+const LINE = 185
 
 const HALT = 'shutdown -h now'
-// The shut down's pace: the hold after its last line, and how long the
-// cleared screen stays empty before the start screen prints.
-const HOLD = 500
-const CLEAR = 200
+// The shut down's pace: the hold after its last line, how long the pane
+// takes to fade (.pane-off in styles.css), and how long the screen then
+// stays empty before the start screen comes up.
+const HOLD = 400
+const DIM = 700
+const DARK = 0

@@ -2353,6 +2353,17 @@ body {
     clip-path: inset(100% 0 0 0);
   }
 }
+/* Its shut down's pane fading once the shut down's done, at --at
+   (--at inherits from the shut down), quickly at first and easing out.
+   The start screen then prints straight onto the dark. Still, it's up at
+   once (the shut down is skipped). */
+.pane-off {
+  animation: fade-out 700ms cubic-bezier(0.25, 0.6, 0.4, 1) var(--at) forwards;
+}
+/* The firmware's lines, cleared all at once at --clear. */
+.clear-line {
+  animation: fade-out 1ms var(--clear) forwards;
+}
 .cursor-on {
   animation:
     fade-in 1ms var(--at) both,

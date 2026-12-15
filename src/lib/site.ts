@@ -294,6 +294,9 @@ export const site = {
     /** OUTATIME's fuel gauge, running dry as it shuts down: its label,
      *  its warning lamp, and the marks at either end. */
     fuel: { label: 'Fuel', empty: 'Empty', low: 'E', high: 'F' },
+    /** OUTATIME's date readout, as its start screen boots: under each
+     *  row, where it's going, where it is, and when it last left. */
+    readout: ['Destination time', 'Present time', 'Last time departed'],
     /** What White Rabbit's console prints as it halts, after root types
      *  the command. */
     halt: [
@@ -315,6 +318,22 @@ export const site = {
       'login:',
     ],
     session: ['syncing disks... done', 'all processes stopped', ''],
+    /** What White Rabbit's firmware prints as the tube comes on, before
+     *  the login: its name, the memory test (counted up to `memory` K),
+     *  each device it finds, and where it boots from. */
+    firmware: {
+      name: `TomOS firmware ${version}`,
+      memory: 65536,
+      probes: [
+        'Probing devices...',
+        '  tty1  console ........ ok',
+        '  tty2  console ........ ok',
+        '  disk0 ................ ok',
+        '  net0  ................ ok',
+        '',
+      ],
+      boot: 'Booting from disk0...',
+    },
     prompt: 'press any key to wake up...',
     halted: 'System halted',
   },
