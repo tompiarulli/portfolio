@@ -64,7 +64,27 @@ export function ShutDown({
   }, [phase, theme])
   const toTitle = useCallback(() => setPhase('title'), [])
 
-  const ready = phase === 'title'
+  // The start screen takes clicks and keys only once its entrance has
+  // played out: every animation in it that ends has ended (the ones that
+  // loop, like a blinking cursor, don't count).
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    if (phase !== 'title') return
+    let live = true
+    const frame = requestAnimationFrame(() => {
+      const d = dialog.current
+      if (!d?.getAnimations) return setReady(true)
+      const entrance = d
+        .getAnimations({ subtree: true })
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished.catch(() => undefined))
+      void Promise.all(entrance).then(() => live && setReady(true))
+    })
+    return () => {
+      live = false
+      cancelAnimationFrame(frame)
+    }
+  }, [phase])
   // Once the start screen is up, any click, tap or key boots, after the
   // screen's exit if it has one (none without motion).
   const [leaving, setLeaving] = useState(false)
