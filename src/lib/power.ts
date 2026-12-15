@@ -22,20 +22,6 @@ export const setPower = (p: number | undefined) => {
  *  down is running it down. */
 export const powerLeft = () => power
 
-// Whether the backdrop's drained, with nothing left on screen (White
-// Rabbit's rain, once its last drop is through); unset for a backdrop
-// that doesn't drain.
-let drained: boolean | undefined
-
-/** Says whether the backdrop has drained; `undefined` once it's gone. */
-export const setDrained = (d: boolean | undefined) => {
-  drained = d
-}
-
-/** Whether the backdrop has drained, for a shut down to wait on before
- *  its start screen covers it; unset for one that doesn't drain. */
-export const backdropDrained = () => drained
-
 const RESTART = 'tomos:restart'
 
 /** Restarts the desktop as the system menu's Restart does, from anywhere

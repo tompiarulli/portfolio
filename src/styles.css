@@ -2350,6 +2350,11 @@ body {
    (--at inherits from the shut down), quickly at first and easing out.
    The start screen then prints straight onto the dark. Still, it's up at
    once (the shut down is skipped). */
+/* What's left of the rain fading out behind it, from --rain-at, slowly
+   enough that the drain mostly finishes first (RAIN_OUT in Rabbit.tsx). */
+.rain-off {
+  animation: fade-in 1000ms ease-in var(--rain-at) both;
+}
 .pane-off {
   animation: fade-out 700ms cubic-bezier(0.25, 0.6, 0.4, 1) var(--at) forwards;
 }

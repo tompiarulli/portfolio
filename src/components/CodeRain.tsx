@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import { setDrained, stage } from '#/lib/power'
+import { stage } from '#/lib/power'
 import { random } from '#/lib/random'
 
 /** How much faster the rain falls as it drains at Restart, and how long
@@ -154,7 +154,6 @@ export default function CodeRain({
         d.y += d.speed * dt * pace
         if (d.y - d.trail > length && !drain) drops[i] = spawn()
       })
-      setDrained(drain && drops.every((d) => d.y - d.trail > length))
       pending += cells.length * mutation * dt
       for (; pending >= 1; pending--)
         cells[Math.floor(Math.random() * cells.length)] = pick()
@@ -169,7 +168,6 @@ export default function CodeRain({
     return () => {
       cancelAnimationFrame(frame)
       observer.disconnect()
-      setDrained(undefined)
     }
   }, [
     background,

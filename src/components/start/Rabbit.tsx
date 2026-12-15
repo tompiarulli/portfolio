@@ -3,14 +3,14 @@ import type { CSSProperties, ReactNode } from 'react'
 
 import type { ShutDownProps, StartScreenProps } from '#/components/start'
 import { build } from '#/lib/build'
-import { backdropDrained } from '#/lib/power'
 import { site } from '#/lib/site'
 
 /** White Rabbit's shut down: no card, a shell pane over the rain, where
  *  the start screen's boot pane will be. Root types the halt and the
  *  system's messages print a line at a time, as the rain gathers speed
  *  and drains off the foot of the screen (CodeRain). Then the pane fades
- *  away, and the start screen comes up on the dark. */
+ *  away, and what's left of the rain fades out after it, and the start
+ *  screen comes up on the dark. */
 export function Down({ onDone }: ShutDownProps) {
   const next = clock(PANE)
   const paneAt = next(LINE)
@@ -21,33 +21,20 @@ export function Down({ onDone }: ShutDownProps) {
     at: next(i === all.length - 1 ? HOLD : LINE),
   }))
   const offAt = next(0)
-  // Done once the pane has gone and the rain has drained off the screen,
-  // so the start screen never covers it mid-fall (or after DRAIN_MAX
-  // regardless).
   useEffect(() => {
-    let frame = 0
-    const t = setTimeout(
-      () => {
-        const giveUp = performance.now() + DRAIN_MAX
-        const wait = () => {
-          if (backdropDrained() !== false || performance.now() > giveUp)
-            onDone()
-          else frame = requestAnimationFrame(wait)
-        }
-        wait()
-      },
-      offAt + DIM + DARK,
-    )
-    return () => {
-      clearTimeout(t)
-      cancelAnimationFrame(frame)
-    }
+    const t = setTimeout(onDone, offAt + RAIN_AT + RAIN_OUT + DARK)
+    return () => clearTimeout(t)
   }, [offAt, onDone])
   return (
     <div
       style={{ '--at': `${offAt}ms` } as CSSProperties}
       className="pointer-events-none absolute inset-0 font-mono text-[12px] leading-[1.35] whitespace-pre text-(--ink) sm:text-[14px]"
     >
+      {/* What's left of the rain fading out behind the pane. */}
+      <div
+        style={{ '--rain-at': `${offAt + RAIN_AT}ms` } as CSSProperties}
+        className="rain-off absolute inset-0 bg-(--terminal)"
+      />
       <div className="pane-off">
         <Pane
           title="tty1"
@@ -351,7 +338,7 @@ const PS = [
 // The firmware's pace: it starts a beat into the dark, prints quicker
 // than the shell, counts its memory over COUNT, holds on its last line,
 // then clears, and the console comes up FW_GAP later.
-const FIRMWARE_AT = 1000
+const FIRMWARE_AT = 200
 const FW_LINE = 78
 const COUNT = 800
 const FW_HOLD = 600
@@ -370,11 +357,11 @@ const ROW = 42
 const LINE = 185
 
 const HALT = 'shutdown -h now'
-// The shut down's pace: the hold after its last line, how long the pane
-// takes to fade (.pane-off in styles.css), and how long the screen then
-// stays empty before the start screen comes up.
-const HOLD = 400
-const DIM = 700
+// The shut down's pace: the hold after its last line; how long the pane
+// takes to fade (.pane-off in styles.css, 700 ms); how far into that the
+// rain starts fading, and how long it takes (.rain-off); and how long the
+// screen then stays empty before the start screen comes up.
+const HOLD = 300
+const RAIN_AT = 300
+const RAIN_OUT = 1000
 const DARK = 0
-// The longest the shut down waits on the rain to drain, in ms.
-const DRAIN_MAX = 4000
